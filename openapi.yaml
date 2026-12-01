@@ -169,41 +169,39 @@ paths:
                   value:
                     data:
                       - _id: "665f1a2b3c4d5e6f7a8b9c10"
+                        user_id: "665f1a2b3c4d5e6f7a8b9c1e"
                         product_code: "KPI-001"
-                        name: "Kopi Susu Gula Aren"
+                        name: "Espresso"
+                        image: "images/products/espresso.jpg"
+                        image_url: "http://localhost:5000/images/products/espresso.jpg"
                         category: "Kopi"
-                        selling_price: 22000
-                        cost_price: 12000
+                        selling_price: 18000
+                        cost_price: 8000
                         is_active: true
+                        user:
+                          _id: "665f1a2b3c4d5e6f7a8b9c1e"
+                          name: "Kasir Utama"
+                          email: "kasir@pos.com"
+                          role: "cashier"
                         createdAt: "2026-03-01T08:00:00.000Z"
                         updatedAt: "2026-10-01T10:30:00.000Z"
                       - _id: "665f1a2b3c4d5e6f7a8b9c11"
-                        product_code: "KPI-002"
-                        name: "Es Teh Manis"
+                        user_id: "665f1a2b3c4d5e6f7a8b9c1e"
+                        product_code: "MNM-002"
+                        name: "Lemon Tea"
+                        image: "images/products/lemon-tea.jpg"
+                        image_url: "http://localhost:5000/images/products/lemon-tea.jpg"
                         category: "Minuman"
-                        selling_price: 8000
-                        cost_price: 2500
+                        selling_price: 15000
+                        cost_price: 6000
                         is_active: true
+                        user:
+                          _id: "665f1a2b3c4d5e6f7a8b9c1e"
+                          name: "Kasir Utama"
+                          email: "kasir@pos.com"
+                          role: "cashier"
                         createdAt: "2026-03-01T08:05:00.000Z"
                         updatedAt: "2026-09-15T11:20:00.000Z"
-                      - _id: "665f1a2b3c4d5e6f7a8b9c12"
-                        product_code: "KPI-003"
-                        name: "Croissant Butter"
-                        category: "Snack"
-                        selling_price: 18000
-                        cost_price: 9000
-                        is_active: true
-                        createdAt: "2026-03-02T09:10:00.000Z"
-                        updatedAt: "2026-08-21T14:00:00.000Z"
-                      - _id: "665f1a2b3c4d5e6f7a8b9c13"
-                        product_code: "KPI-004"
-                        name: "Brownies Fudge"
-                        category: "Dessert"
-                        selling_price: 25000
-                        cost_price: null
-                        is_active: false
-                        createdAt: "2026-03-05T10:00:00.000Z"
-                        updatedAt: "2026-10-10T16:45:00.000Z"
                     pagination:
                       page: 1
                       limit: 10
@@ -218,23 +216,20 @@ paths:
       operationId: createProduct
       summary: Tambah produk baru
       description: |
-        Menambahkan produk baru. Hanya dapat diakses oleh role `owner`. Role `cashier` akan menerima `403 Forbidden`.
+        Menambahkan produk baru beserta upload gambar (disimpan ke folder `public` Laravel)
+        dan penetapan kasir (`user_id`) yang bertugas. Hanya dapat diakses oleh role `owner`.
+        Role `cashier` akan menerima `403 Forbidden`.
         Nilai `product_code` dibuat otomatis oleh server dengan format `KPI-XXX`.
       parameters: []
       requestBody:
         required: true
         content:
-          application/json:
+          multipart/form-data:
             schema:
               $ref: "#/components/schemas/ProductCreateRequest"
-            examples:
-              newProduct:
-                summary: Contoh produk baru
-                value:
-                  name: "Matcha Latte"
-                  category: "Minuman"
-                  selling_price: 24000
-                  cost_price: 13500
+            encoding:
+              image:
+                contentType: image/jpeg, image/png, image/webp
       responses:
         "201":
           description: Produk berhasil dibuat.
@@ -249,11 +244,14 @@ paths:
                     message: "Produk berhasil dibuat"
                     data:
                       _id: "665f1a2b3c4d5e6f7a8b9c14"
+                      user_id: "665f1a2b3c4d5e6f7a8b9c1e"
                       product_code: "KPI-005"
                       name: "Matcha Latte"
+                      image: "images/products/1730000100_matcha-latte.jpg"
+                      image_url: "http://localhost:5000/images/products/1730000100_matcha-latte.jpg"
                       category: "Minuman"
-                      selling_price: 24000
-                      cost_price: 13500
+                      selling_price: 28000
+                      cost_price: 14000
                       is_active: true
                       createdAt: "2026-10-27T03:15:00.000Z"
                       updatedAt: "2026-10-27T03:15:00.000Z"
@@ -271,26 +269,22 @@ paths:
       operationId: updateProduct
       summary: Perbarui produk
       description: |
-        Memperbarui data produk berdasarkan ID. Hanya dapat diakses oleh role `owner`. Role `cashier` akan menerima `403 Forbidden`.
+        Memperbarui data produk berdasarkan ID, termasuk mengganti gambar atau kasir (`user_id`).
+        Hanya dapat diakses oleh role `owner`. Role `cashier` akan menerima `403 Forbidden`.
         Seluruh field bersifat opsional, tetapi minimal satu field harus dikirim.
+        *Catatan Laravel:* Jika mengetes upload file baru pada update, gunakan method spoofing
+        (`POST` dengan field `_method=PUT`) apabila PHP tidak mem-parsing `multipart/form-data` pada `PUT` murni.
       parameters:
         - $ref: "#/components/parameters/ProductIdPathParam"
       requestBody:
         required: true
         content:
-          application/json:
+          multipart/form-data:
             schema:
               $ref: "#/components/schemas/ProductUpdateRequest"
-            examples:
-              updatePrice:
-                summary: Contoh memperbarui harga
-                value:
-                  selling_price: 25000
-                  cost_price: 13500
-              deactivate:
-                summary: Contoh menonaktifkan produk
-                value:
-                  is_active: false
+            encoding:
+              image:
+                contentType: image/jpeg, image/png, image/webp
       responses:
         "200":
           description: Produk berhasil diperbarui.
@@ -305,8 +299,11 @@ paths:
                     message: "Produk berhasil diperbarui"
                     data:
                       _id: "665f1a2b3c4d5e6f7a8b9c14"
+                      user_id: "665f1a2b3c4d5e6f7a8b9c1e"
                       product_code: "KPI-005"
                       name: "Matcha Latte"
+                      image: "images/products/1730004000_matcha-latte-v2.jpg"
+                      image_url: "http://localhost:5000/images/products/1730004000_matcha-latte-v2.jpg"
                       category: "Minuman"
                       selling_price: 25000
                       cost_price: 13500
@@ -346,8 +343,11 @@ paths:
                     message: "Produk berhasil dinonaktifkan"
                     data:
                       _id: "665f1a2b3c4d5e6f7a8b9c14"
+                      user_id: "665f1a2b3c4d5e6f7a8b9c1e"
                       product_code: "KPI-005"
                       name: "Matcha Latte"
+                      image: "images/products/1730004000_matcha-latte-v2.jpg"
+                      image_url: "http://localhost:5000/images/products/1730004000_matcha-latte-v2.jpg"
                       category: "Minuman"
                       selling_price: 25000
                       cost_price: 13500
@@ -1382,6 +1382,12 @@ components:
           type: string
           pattern: "^[a-fA-F0-9]{24}$"
           example: "665f1a2b3c4d5e6f7a8b9c10"
+        user_id:
+          type: string
+          nullable: true
+          pattern: "^[a-fA-F0-9]{24}$"
+          description: ObjectId kasir (user dengan role cashier) yang bertugas/melayani produk ini.
+          example: "665f1a2b3c4d5e6f7a8b9c1e"
         product_code:
           type: string
           pattern: "^KPI-[0-9]{3}$"
@@ -1390,25 +1396,42 @@ components:
           example: "KPI-001"
         name:
           type: string
-          example: "Kopi Susu Gula Aren"
+          example: "Espresso"
+        image:
+          type: string
+          nullable: true
+          description: Path relatif file gambar di dalam folder public Laravel.
+          example: "images/products/espresso.jpg"
+        image_url:
+          type: string
+          format: uri
+          nullable: true
+          readOnly: true
+          description: URL lengkap gambar produk yang dihasilkan oleh accessor model.
+          example: "http://localhost:5000/images/products/espresso.jpg"
         category:
           $ref: "#/components/schemas/ProductCategory"
         selling_price:
           type: number
           format: double
           minimum: 0
-          example: 22000
+          example: 18000
         cost_price:
           type: number
           format: double
           nullable: true
           minimum: 0
           description: Harga modal per unit. Dapat bernilai null jika belum diketahui.
-          example: 12000
+          example: 8000
         is_active:
           type: boolean
           description: Status produk. Nilai false menandakan produk telah dihapus secara soft delete.
           example: true
+        user:
+          nullable: true
+          description: Data relasi kasir (jika di-load dengan eager loading `with('user')`).
+          allOf:
+            - $ref: "#/components/schemas/User"
         createdAt:
           type: string
           format: date-time
@@ -1650,32 +1673,56 @@ components:
         - category
         - selling_price
       properties:
+        user_id:
+          type: string
+          nullable: true
+          pattern: "^[a-fA-F0-9]{24}$"
+          description: ObjectId kasir yang bertugas (opsional jika diambil otomatis dari user login atau dipilih manual).
+          example: "665f1a2b3c4d5e6f7a8b9c1e"
         name:
           type: string
           minLength: 1
           example: "Matcha Latte"
+        image:
+          type: string
+          format: binary
+          description: File gambar produk (jpg, jpeg, png, webp) yang akan disimpan ke folder public Laravel.
         category:
           $ref: "#/components/schemas/ProductCategory"
         selling_price:
           type: number
           format: double
           minimum: 0
-          example: 24000
+          example: 28000
         cost_price:
           type: number
           format: double
           nullable: true
           minimum: 0
-          example: 13500
+          example: 14000
+        is_active:
+          type: boolean
+          default: true
+          example: true
 
     ProductUpdateRequest:
       type: object
       minProperties: 1
       properties:
+        user_id:
+          type: string
+          nullable: true
+          pattern: "^[a-fA-F0-9]{24}$"
+          description: ObjectId kasir baru yang bertugas.
+          example: "665f1a2b3c4d5e6f7a8b9c1e"
         name:
           type: string
           minLength: 1
           example: "Matcha Latte Premium"
+        image:
+          type: string
+          format: binary
+          description: File gambar baru (jpg, jpeg, png, webp) jika ingin mengganti gambar lama.
         category:
           $ref: "#/components/schemas/ProductCategory"
         selling_price:
