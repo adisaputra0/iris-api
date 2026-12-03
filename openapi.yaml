@@ -6,9 +6,10 @@ info:
   description: |
     Spesifikasi RESTful API untuk aplikasi Sales Analytics dan Point of Sale (POS)
     berbasis MongoDB. Seluruh pengguna, baik owner maupun kasir, tersimpan dalam
-    satu koleksi `users` dan memiliki field `role`. API menyediakan autentikasi
-    terpadu, pengelolaan produk, transaksi POS, riwayat pesanan, analitik penjualan,
-    serta AI Agent untuk membantu owner menganalisis data penjualan.
+    satu koleksi `users` dan memiliki field `role` serta `is_active`. API menyediakan
+    autentikasi terpadu, manajemen akun kasir, pengelolaan produk, transaksi POS,
+    riwayat pesanan, analitik penjualan, serta AI Agent untuk membantu owner
+    menganalisis data penjualan.
 
     Autentikasi menggunakan JSON Web Token (JWT). Kirimkan token pada header
     `Authorization` dengan format `Bearer <token>`.
@@ -16,13 +17,15 @@ info:
     Endpoint login tidak memerlukan token. Seluruh endpoint lain memerlukan token
     yang valid. Otorisasi menggunakan Role-Based Access Control (RBAC):
     endpoint POS dan katalog produk dapat diakses oleh role `owner` dan `cashier`,
-    sedangkan manajemen produk (create, update, delete), analitik, riwayat pesanan
-    owner, dan AI Agent hanya dapat diakses oleh role `owner`. Akses cashier ke
-    endpoint khusus owner akan menghasilkan `403 Forbidden`.
+    sedangkan manajemen akun kasir, manajemen produk (create, update, delete),
+    analitik, riwayat pesanan owner, dan AI Agent hanya dapat diakses oleh role
+    `owner`. Akses cashier ke endpoint khusus owner akan menghasilkan `403 Forbidden`.
 
 tags:
   - name: Auth
     description: Autentikasi terpadu owner dan kasir melalui satu endpoint.
+  - name: Users
+    description: Manajemen akun kasir (tambah, edit, dan nonaktifkan) khusus role owner.
   - name: Products
     description: Katalog produk untuk owner dan kasir, serta manajemen produk khusus owner.
   - name: POS Orders
@@ -53,7 +56,8 @@ paths:
       description: |
         Melakukan autentikasi untuk seluruh pengguna melalui satu endpoint.
         Owner dan kasir menggunakan koleksi `users` yang sama dan login dengan
-        `email` serta `password`. Role pengguna (`owner` atau `cashier`) disimpan
+        `email` serta `password`. Hanya pengguna dengan `is_active: true` yang
+        dapat berhasil login. Role pengguna (`owner` atau `cashier`) disimpan
         pada field `role` dan disertakan di dalam JWT serta objek user pada response.
 
         Endpoint ini tidak memerlukan Bearer Token. Token yang dihasilkan harus
@@ -92,9 +96,10 @@ paths:
                     expires_in: 86400
                     user:
                       _id: "665f1a2b3c4d5e6f7a8b9c0d"
-                      name: "Budi Santoso"
+                      name: "Administrator"
                       email: "admin@pos.com"
                       role: "owner"
+                      is_active: true
                       createdAt: "2026-01-15T08:30:00.000Z"
                       updatedAt: "2026-10-20T09:12:45.000Z"
                 cashier:
@@ -105,13 +110,26 @@ paths:
                     expires_in: 28800
                     user:
                       _id: "665f1a2b3c4d5e6f7a8b9c1e"
-                      name: "Siti Aminah"
+                      name: "Kasir Utama"
                       email: "kasir@pos.com"
                       role: "cashier"
+                      is_active: true
                       createdAt: "2026-02-01T07:00:00.000Z"
                       updatedAt: "2026-10-25T06:45:00.000Z"
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: "Akun pengguna dalam status nonaktif (`is_active: false`)."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              examples:
+                inactiveUser:
+                  summary: Akun nonaktif
+                  value:
+                    success: false
+                    message: "Akun Anda telah dinonaktifkan. Silakan hubungi owner."
 
   /api/v1/auth/logout:
     post:
@@ -139,6 +157,204 @@ paths:
                     message: "Logout berhasil"
         "401":
           $ref: "#/components/responses/Unauthorized"
+
+  /api/v1/users/cashiers:
+    get:
+      tags:
+        - Users
+      operationId: listCashiers
+      summary: Ambil daftar akun kasir
+      description: |
+        Mengambil daftar pengguna dengan role `cashier` beserta dukungan pagination,
+        pencarian berdasarkan nama atau email, dan filter status aktif (`is_active`).
+        Hanya dapat diakses oleh role `owner`. Role `cashier` akan menerima `403 Forbidden`.
+      parameters:
+        - $ref: "#/components/parameters/PageParam"
+        - $ref: "#/components/parameters/LimitParam"
+        - $ref: "#/components/parameters/UserSearchParam"
+        - $ref: "#/components/parameters/IsActiveParam"
+      responses:
+        "200":
+          description: Daftar kasir berhasil diambil.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CashierListResponse"
+              examples:
+                success:
+                  summary: Daftar kasir dengan pagination
+                  value:
+                    data:
+                      - _id: "665f1a2b3c4d5e6f7a8b9c1e"
+                        name: "Kasir Utama"
+                        email: "kasir@pos.com"
+                        role: "cashier"
+                        is_active: true
+                        createdAt: "2026-02-01T07:00:00.000Z"
+                        updatedAt: "2026-10-25T06:45:00.000Z"
+                      - _id: "665f1a2b3c4d5e6f7a8b9c1f"
+                        name: "Siti Aminah"
+                        email: "siti.kasir@pos.com"
+                        role: "cashier"
+                        is_active: false
+                        createdAt: "2026-03-10T08:00:00.000Z"
+                        updatedAt: "2026-10-26T14:20:00.000Z"
+                    pagination:
+                      page: 1
+                      limit: 10
+                      total_items: 2
+                      total_pages: 1
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
+    post:
+      tags:
+        - Users
+      operationId: createCashier
+      summary: Tambah akun kasir baru
+      description: |
+        Membuat akun pengguna baru dengan role `cashier` dan status default `is_active: true`.
+        Hanya dapat diakses oleh role `owner`. Role `cashier` akan menerima `403 Forbidden`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CashierCreateRequest"
+            examples:
+              createCashier:
+                summary: Tambah kasir baru
+                value:
+                  name: "Rina Wijaya"
+                  email: "rina.kasir@pos.com"
+                  password: "password123"
+      responses:
+        "201":
+          description: Akun kasir berhasil dibuat.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CashierResponse"
+              examples:
+                created:
+                  summary: Akun kasir berhasil dibuat
+                  value:
+                    message: "Akun kasir berhasil dibuat"
+                    data:
+                      _id: "665f1a2b3c4d5e6f7a8b9c2a"
+                      name: "Rina Wijaya"
+                      email: "rina.kasir@pos.com"
+                      role: "cashier"
+                      is_active: true
+                      createdAt: "2026-10-27T08:00:00.000Z"
+                      updatedAt: "2026-10-27T08:00:00.000Z"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+
+  /api/v1/users/cashiers/{id}:
+    put:
+      tags:
+        - Users
+      operationId: updateCashier
+      summary: Perbarui akun kasir
+      description: |
+        Memperbarui data akun kasir berdasarkan ID (seperti `name`, `email`, `password` baru,
+        atau mengaktifkan/menonaktifkan status `is_active`). Endpoint ini hanya dapat
+        mengubah user dengan role `cashier` dan hanya dapat diakses oleh role `owner`.
+        Role `cashier` akan menerima `403 Forbidden`. Seluruh field bersifat opsional,
+        tetapi minimal satu field harus dikirim.
+      parameters:
+        - $ref: "#/components/parameters/UserIdPathParam"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CashierUpdateRequest"
+            examples:
+              updateProfile:
+                summary: Ubah nama dan email kasir
+                value:
+                  name: "Rina Wijaya Putri"
+                  email: "rina.putri@pos.com"
+              resetPassword:
+                summary: Reset password dan aktifkan kembali kasir
+                value:
+                  password: "newpassword123"
+                  is_active: true
+      responses:
+        "200":
+          description: Akun kasir berhasil diperbarui.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CashierResponse"
+              examples:
+                updated:
+                  summary: Akun kasir berhasil diperbarui
+                  value:
+                    message: "Akun kasir berhasil diperbarui"
+                    data:
+                      _id: "665f1a2b3c4d5e6f7a8b9c2a"
+                      name: "Rina Wijaya Putri"
+                      email: "rina.putri@pos.com"
+                      role: "cashier"
+                      is_active: true
+                      createdAt: "2026-10-27T08:00:00.000Z"
+                      updatedAt: "2026-10-27T09:15:00.000Z"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+
+    delete:
+      tags:
+        - Users
+      operationId: deactivateCashier
+      summary: Nonaktifkan akun kasir
+      description: |
+        Melakukan soft delete pada akun kasir dengan mengubah `is_active` menjadi `false`
+        sehingga kasir tidak lagi dapat melakukan login, namun riwayat transaksi (`cashier_id`)
+        tetap terjaga. Hanya berlaku untuk user dengan role `cashier` dan hanya dapat
+        diakses oleh role `owner`. Role `cashier` akan menerima `403 Forbidden`.
+      parameters:
+        - $ref: "#/components/parameters/UserIdPathParam"
+      responses:
+        "200":
+          description: Akun kasir berhasil dinonaktifkan.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CashierResponse"
+              examples:
+                deactivated:
+                  summary: Akun kasir berhasil dinonaktifkan
+                  value:
+                    message: "Akun kasir berhasil dinonaktifkan"
+                    data:
+                      _id: "665f1a2b3c4d5e6f7a8b9c2a"
+                      name: "Rina Wijaya Putri"
+                      email: "rina.putri@pos.com"
+                      role: "cashier"
+                      is_active: false
+                      createdAt: "2026-10-27T08:00:00.000Z"
+                      updatedAt: "2026-10-27T10:30:00.000Z"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
 
   /api/v1/products:
     get:
@@ -1147,6 +1363,22 @@ components:
       schema:
         type: string
         example: "kopi"
+    UserSearchParam:
+      name: search
+      in: query
+      required: false
+      description: Pencarian kasir berdasarkan nama atau email.
+      schema:
+        type: string
+        example: "rina"
+    IsActiveParam:
+      name: is_active
+      in: query
+      required: false
+      description: Filter berdasarkan status aktif akun kasir.
+      schema:
+        type: boolean
+        example: true
     CategoryParam:
       name: category
       in: query
@@ -1241,6 +1473,15 @@ components:
         type: string
         pattern: "^[a-fA-F0-9]{24}$"
         example: "665f1a2b3c4d5e6f7a8b9c14"
+    UserIdPathParam:
+      name: id
+      in: path
+      required: true
+      description: ID pengguna kasir (ObjectId MongoDB).
+      schema:
+        type: string
+        pattern: "^[a-fA-F0-9]{24}$"
+        example: "665f1a2b3c4d5e6f7a8b9c2a"
 
   schemas:
     ErrorDetail:
@@ -1304,6 +1545,7 @@ components:
         - name
         - email
         - role
+        - is_active
         - createdAt
         - updatedAt
       properties:
@@ -1313,7 +1555,7 @@ components:
           example: "665f1a2b3c4d5e6f7a8b9c0d"
         name:
           type: string
-          example: "Budi Santoso"
+          example: "Administrator"
         email:
           type: string
           format: email
@@ -1325,6 +1567,10 @@ components:
             - "cashier"
           description: Peran pengguna yang menentukan hak akses endpoint.
           example: "owner"
+        is_active:
+          type: boolean
+          description: Status aktif akun pengguna. Nilai false menandakan akun telah dinonaktifkan.
+          example: true
         password:
           type: string
           format: password
@@ -1339,6 +1585,76 @@ components:
           type: string
           format: date-time
           example: "2026-10-20T09:12:45.000Z"
+
+    CashierCreateRequest:
+      type: object
+      required:
+        - name
+        - email
+        - password
+      properties:
+        name:
+          type: string
+          minLength: 1
+          example: "Rina Wijaya"
+        email:
+          type: string
+          format: email
+          description: Email unik kasir yang akan digunakan untuk login.
+          example: "rina.kasir@pos.com"
+        password:
+          type: string
+          format: password
+          minLength: 8
+          example: "password123"
+
+    CashierUpdateRequest:
+      type: object
+      minProperties: 1
+      properties:
+        name:
+          type: string
+          minLength: 1
+          example: "Rina Wijaya Putri"
+        email:
+          type: string
+          format: email
+          example: "rina.putri@pos.com"
+        password:
+          type: string
+          format: password
+          minLength: 8
+          description: Password baru (opsional, hanya diisi jika ingin mengganti password).
+          example: "newpassword123"
+        is_active:
+          type: boolean
+          description: Mengaktifkan kembali atau menonaktifkan akun kasir.
+          example: true
+
+    CashierResponse:
+      type: object
+      required:
+        - message
+        - data
+      properties:
+        message:
+          type: string
+          example: "Akun kasir berhasil dibuat"
+        data:
+          $ref: "#/components/schemas/User"
+
+    CashierListResponse:
+      type: object
+      required:
+        - data
+        - pagination
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/User"
+        pagination:
+          $ref: "#/components/schemas/Pagination"
 
     ProductCategory:
       type: string
@@ -2393,10 +2709,10 @@ components:
             $ref: "#/components/schemas/ErrorResponse"
           examples:
             notFound:
-              summary: Produk tidak ditemukan
+              summary: Sumber daya tidak ditemukan
               value:
                 success: false
-                message: "Produk dengan id 665f1a2b3c4d5e6f7a8b9c14 tidak ditemukan"
+                message: "Data dengan id 665f1a2b3c4d5e6f7a8b9c14 tidak ditemukan"
 
     ValidationError:
       description: Validasi request body atau parameter gagal.
@@ -2411,10 +2727,8 @@ components:
                 success: false
                 message: "Validasi gagal"
                 errors:
-                  - field: "selling_price"
-                    message: "selling_price harus berupa angka positif"
-                  - field: "category"
-                    message: "category harus salah satu dari Kopi, Minuman, Makanan, Snack, Dessert"
+                  - field: "email"
+                    message: "email sudah terdaftar atau format tidak valid"
 
     InternalServerError:
       description: Terjadi kesalahan internal pada server.
